@@ -112,10 +112,7 @@ public class WolfAgent : Agent
 
         SetLastKnownHunterPosition(alertNode.transform.position);
 
-        if (StateMachine.CurrentState == PatrolState)
-        {
-            StateMachine.ChangeState(InvestigateState);
-        }
+        if (StateMachine.CurrentState == PatrolState) StateMachine.ChangeState(InvestigateState);
         else if (StateMachine.CurrentState == InvestigateState)
         {
             InvestigateState.NotifyNewAlertPosition(alertNode.transform.position);
@@ -301,7 +298,7 @@ public class WolfAgent : Agent
         if (Graph._current == null) return null;
 
         return Graph._current.GetClosestNode(worldPos, excludeBlocked: true,
-            excludedZone: ZoneType.SafeZone);
+        excludedZone: ZoneType.SafeZone);
     }
 
     public Node GetRandomSafeNavigableNodeNear(Vector3 center, float radius)

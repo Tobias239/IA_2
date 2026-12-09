@@ -106,8 +106,7 @@ public class Graph : MonoBehaviour
                 if (node != null)
                 {
                     node.CheckForObstacles();
-                    node.DetectZone(_floorLayerMask, _startLayerMask, _endLayerMask,
-                        _safeZoneLayerMask, _zoneCheckRadius);
+                    node.DetectZone(_floorLayerMask, _startLayerMask, _endLayerMask, _safeZoneLayerMask, _zoneCheckRadius);
                 }
             }
         }
@@ -123,7 +122,7 @@ public class Graph : MonoBehaviour
     }
 
     public Node GetClosestNode(Vector3 worldPosition, bool excludeBlocked = true) =>
-        GetClosestNode(worldPosition, excludeBlocked, null);
+    GetClosestNode(worldPosition, excludeBlocked, null);
 
     public Node GetClosestNode(Vector3 worldPosition, bool excludeBlocked, ZoneType? excludedZone)
     {
@@ -219,7 +218,6 @@ public class Graph : MonoBehaviour
 
                 ZoneType zone = node.Zone;
                 if (zone == ZoneType.None) continue;
-
                 if (!_zoneCache.TryGetValue(zone, out List<Node> list))
                 {
                     list = new List<Node>();
@@ -244,17 +242,14 @@ public class Graph : MonoBehaviour
 
                 if (node == null) continue;
                 if (excludeBlocked && node.Blocked) continue;
-                if (node.IsInZone(zoneLayerMask, _zoneCheckRadius))
-                    matchingNodes.Add(node);
+                if (node.IsInZone(zoneLayerMask, _zoneCheckRadius)) matchingNodes.Add(node);
             }
         }
 
         return matchingNodes;
     }
 
-    public List<Node> GetNeighbors(Node node, bool includeBlocked = false) =>
-        GetNeighbours(node, includeBlocked);
-
+    public List<Node> GetNeighbors(Node node, bool includeBlocked = false) => GetNeighbours(node, includeBlocked);
     public List<Node> GetNeighbours(Node node, bool includeBlocked = false)
     {
         List<Node> neighbours = new();

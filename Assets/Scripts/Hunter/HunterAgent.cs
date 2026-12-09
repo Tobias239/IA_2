@@ -189,8 +189,7 @@ public class HunterAgent : Agent
         ClearThreatWolf();
         SetInSafeZone(false);
 
-        if (_startZone != null)
-            Reposition(_startZone.position);
+        if (_startZone != null) Reposition(_startZone.position);
         else if (Graph._current != null)
         {
             List<Node> startNodes = Graph._current.GetNodesByZone(ZoneType.Start, excludeBlocked: true);
@@ -220,7 +219,6 @@ public class HunterAgent : Agent
         wolfTransform = _perceivedWolf;
 
         if (wolfTransform == null) return false;
-
         if (!wolfTransform.gameObject.activeInHierarchy)
         {
             _perceivedWolf = null;
@@ -254,7 +252,6 @@ public class HunterAgent : Agent
         boidTransform = _perceivedLiveBoid;
 
         if (boidTransform == null) return false;
-
         if (!boidTransform.TryGetComponent<BoidAgent>(out var boid) ||
             boid.CurrentHealth <= 0 || !boid.gameObject.activeInHierarchy)
         {
@@ -272,10 +269,8 @@ public class HunterAgent : Agent
         boidTransform = _perceivedDeadBoid;
 
         if (boidTransform == null) return false;
-
-        if (!boidTransform.TryGetComponent<BoidAgent>(out var boid) ||
-            boid.CurrentHealth > 0 || !boid.gameObject.activeInHierarchy ||
-            boid.StateMachine == null || boid.StateMachine.CurrentState == boid.RespawnState)
+        if (!boidTransform.TryGetComponent<BoidAgent>(out var boid) || boid.CurrentHealth > 0 || !boid.gameObject.activeInHierarchy ||
+        boid.StateMachine == null || boid.StateMachine.CurrentState == boid.RespawnState)
         {
             _perceivedDeadBoid = null;
             boidTransform = null;
@@ -355,8 +350,6 @@ public class HunterAgent : Agent
         float closestDist = float.MaxValue;
         float maxDistSqr = _visionRadius * _visionRadius;
 
-        // Los boids muertos desactivan sus colliders en BoidDeadState, por lo que
-        // Physics.OverlapSphere no puede encontrarlos. Se consulta la lista compartida.
         for (int i = BoidAgent.boidsList.Count - 1; i >= 0; i--)
         {
             BoidAgent boid = BoidAgent.boidsList[i];
