@@ -61,6 +61,7 @@ public class Graph : MonoBehaviour
     private void OnDestroy()
     {
         if (_current == this) _current = null;
+        
         UnsubscribeAllNodes();
         _zoneCache.Clear();
     }
@@ -131,8 +132,7 @@ public class Graph : MonoBehaviour
         float maxZ = (_gridHeight - 1) * offset;
         float halfNode = offset * margin;
 
-        return local.x >= -halfNode && local.x <= maxX + halfNode &&
-               local.z >= -halfNode && local.z <= maxZ + halfNode;
+        return local.x >= -halfNode && local.x <= maxX + halfNode && local.z >= -halfNode && local.z <= maxZ + halfNode;
     }
 
     public Node GetClosestNode(Vector3 worldPosition, bool excludeBlocked = true) =>
@@ -325,9 +325,7 @@ public class Graph : MonoBehaviour
         foreach (Node node in _subscribedNodes)
         {
             if (node != null && _blockedHandlers.TryGetValue(node, out var handler))
-            {
-                node.OnBlockedChanged -= handler;
-            }
+            node.OnBlockedChanged -= handler;
         }
 
         _blockedHandlers.Clear();

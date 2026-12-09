@@ -85,7 +85,7 @@ public class Node : MonoBehaviour
         if (zoneLayerMask.value == 0) return false;
 
         return Physics.CheckSphere(transform.position, checkRadius, zoneLayerMask,
-            QueryTriggerInteraction.Collide);
+        QueryTriggerInteraction.Collide);
     }
 
     public void CheckForObstacles()
