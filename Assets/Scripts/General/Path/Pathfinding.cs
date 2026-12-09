@@ -21,9 +21,9 @@ public static class Pathfinding
 
     public static List<Node> BreadthFirstSearch(Node startingNode, Node endNode, List<Node> visited = null)
     {
-        if (startingNode == null || endNode == null)
+        if (startingNode == null || endNode == null || Graph._current == null)
         {
-            Debug.LogError("Invalid node parameters");
+            Debug.LogError("Invalid node parameters or graph not available");
             return new();
         }
 
@@ -31,6 +31,7 @@ public static class Pathfinding
         frontier.Enqueue(startingNode);
         Dictionary<Node, Node> cameFrom = new();
         cameFrom.Add(startingNode, null);
+        List<Node> neighbours = new();
         Node current;
 
         while (frontier.Count != 0)
@@ -40,7 +41,8 @@ public static class Pathfinding
 
             if (current == endNode) return ReconstructPath(cameFrom, current);
 
-            foreach (Node neighbor in Graph._current.GetNeighbors(current))
+            Graph._current.FillNeighbours(current, neighbours);
+            foreach (Node neighbor in neighbours)
             {
                 if (neighbor.Blocked) continue;
                 if (cameFrom.ContainsKey(neighbor)) continue;
@@ -55,9 +57,9 @@ public static class Pathfinding
 
     public static List<Node> Dijkstra(Node startingNode, Node endNode, List<Node> visited = null)
     {
-        if (startingNode == null || endNode == null)
+        if (startingNode == null || endNode == null || Graph._current == null)
         {
-            Debug.LogError("Invalid node parameters");
+            Debug.LogError("Invalid node parameters or graph not available");
             return new();
         }
 
@@ -68,6 +70,7 @@ public static class Pathfinding
         Dictionary<Node, int> costSoFar = new();
         costSoFar.Add(startingNode, 0);
         HashSet<Node> processed = new();
+        List<Node> neighbours = new();
         Node current;
 
         while (frontier.Count != 0)
@@ -78,7 +81,8 @@ public static class Pathfinding
             visited?.Add(current);
             if (current == endNode) return ReconstructPath(cameFrom, current);
 
-            foreach (Node neighbor in Graph._current.GetNeighbors(current))
+            Graph._current.FillNeighbours(current, neighbours);
+            foreach (Node neighbor in neighbours)
             {
                 if (neighbor.Blocked) continue;
 
@@ -97,9 +101,9 @@ public static class Pathfinding
 
     public static List<Node> GreedyBFS(Node startingNode, Node endNode, HeuristicMethod method = HeuristicMethod.Distance, List<Node> visited = null)
     {
-        if (startingNode == null || endNode == null)
+        if (startingNode == null || endNode == null || Graph._current == null)
         {
-            Debug.LogError("Invalid node parameters");
+            Debug.LogError("Invalid node parameters or graph not available");
             return new();
         }
 
@@ -107,6 +111,7 @@ public static class Pathfinding
         frontier.Enqueue(startingNode, 0);
         Dictionary<Node, Node> cameFrom = new();
         cameFrom.Add(startingNode, null);
+        List<Node> neighbours = new();
         Node current;
 
         while (frontier.Count != 0)
@@ -116,7 +121,8 @@ public static class Pathfinding
 
             if (current == endNode) return ReconstructPath(cameFrom, current);
 
-            foreach (Node neighbor in Graph._current.GetNeighbors(current))
+            Graph._current.FillNeighbours(current, neighbours);
+            foreach (Node neighbor in neighbours)
             {
                 if (neighbor.Blocked) continue;
                 if (cameFrom.ContainsKey(neighbor)) continue;
@@ -133,9 +139,9 @@ public static class Pathfinding
     HeuristicMethod method = HeuristicMethod.Distance,
     List<Node> visited = null)
     {
-        if (startingNode == null || endNode == null)
+        if (startingNode == null || endNode == null || Graph._current == null)
         {
-            Debug.LogError("Invalid node parameters");
+            Debug.LogError("Invalid node parameters or graph not available");
             return new();
         }
 
@@ -146,6 +152,7 @@ public static class Pathfinding
         Dictionary<Node, int> costSoFar = new();
         costSoFar.Add(startingNode, 0);
         HashSet<Node> processed = new();
+        List<Node> neighbours = new();
         Node current;
 
         while (frontier.Count != 0)
@@ -156,7 +163,8 @@ public static class Pathfinding
             visited?.Add(current);
             if (current == endNode) return ReconstructPath(cameFrom, current);
 
-            foreach (Node neighbor in Graph._current.GetNeighbors(current))
+            Graph._current.FillNeighbours(current, neighbours);
+            foreach (Node neighbor in neighbours)
             {
                 if (neighbor.Blocked) continue;
 

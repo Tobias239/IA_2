@@ -8,6 +8,7 @@ public class HunterAgent : Agent
     [SerializeField] private float _maxSteering;
     [SerializeField] private float _visionRadius;
     [SerializeField] private float _eyeHeight;
+    [SerializeField] private float _perceptionInterval = 0.1f;
     [SerializeField] private LayerMask _boidLayer;
     [SerializeField] private LayerMask _wolfLayer;
     [SerializeField] private LayerMask _obstacleMask;
@@ -95,6 +96,12 @@ public class HunterAgent : Agent
     private Renderer[] _renderers;
     private Collider[] _colls;
     private Color _gizmoColor = Color.green;
+
+    private static readonly Collider[] PerceptionHits = new Collider[32];
+    private float _nextPerceptionTime;
+    private Transform _perceivedWolf;
+    private Transform _perceivedLiveBoid;
+    private Transform _perceivedDeadBoid;
 
     private void Awake()
     {
@@ -209,25 +216,19 @@ public class HunterAgent : Agent
 
     public bool DetectWolf(out Transform wolfTransform)
     {
-        wolfTransform = null;
-        if (_wolfLayer.value == 0) return false;
+        RefreshPerception();
+        wolfTransform = _perceivedWolf;
 
-        Collider[] hits = Physics.OverlapSphere(transform.position, _visionRadius, _wolfLayer);
-        float closestDist = float.MaxValue;
+        if (wolfTransform == null) return false;
 
-        foreach (var hit in hits)
+        if (!wolfTransform.gameObject.activeInHierarchy)
         {
-            if (!HasLineOfSightTo(hit.transform)) continue;
-
-            float dist = Vector3.SqrMagnitude(transform.position - hit.transform.position);
-            if (dist < closestDist)
-            {
-                closestDist = dist;
-                wolfTransform = hit.transform;
-            }
+            _perceivedWolf = null;
+            wolfTransform = null;
+            return false;
         }
 
-        return wolfTransform != null;
+        return true;
     }
 
     public bool HasLineOfSightTo(Transform target)
@@ -249,32 +250,113 @@ public class HunterAgent : Agent
 
     public bool DetectLiveBoid(out Transform boidTransform)
     {
-        boidTransform = null;
-        Collider[] hits = Physics.OverlapSphere(transform.position, _visionRadius, _boidLayer);
-        float closestDist = float.MaxValue;
+        RefreshPerception();
+        boidTransform = _perceivedLiveBoid;
 
-        foreach (var hit in hits)
+        if (boidTransform == null) return false;
+
+        if (!boidTransform.TryGetComponent<BoidAgent>(out var boid) ||
+            boid.CurrentHealth <= 0 || !boid.gameObject.activeInHierarchy)
         {
-            if (hit.TryGetComponent<BoidAgent>(out var boid) && boid.CurrentHealth > 0 && HasLineOfSightTo(boid.transform))
-            {
-                float dist = Vector3.SqrMagnitude(transform.position - boid.transform.position);
-                if (dist < closestDist)
-                {
-                    closestDist = dist;
-                    boidTransform = boid.transform;
-                }
-            }
+            _perceivedLiveBoid = null;
+            boidTransform = null;
+            return false;
         }
 
-        return boidTransform != null;
+        return true;
     }
 
     public bool DetectDeadBoid(out Transform boidTransform)
     {
-        boidTransform = null;
+        RefreshPerception();
+        boidTransform = _perceivedDeadBoid;
+
+        if (boidTransform == null) return false;
+
+        if (!boidTransform.TryGetComponent<BoidAgent>(out var boid) ||
+            boid.CurrentHealth > 0 || !boid.gameObject.activeInHierarchy ||
+            boid.StateMachine == null || boid.StateMachine.CurrentState == boid.RespawnState)
+        {
+            _perceivedDeadBoid = null;
+            boidTransform = null;
+            return false;
+        }
+
+        return true;
+    }
+
+    private void RefreshPerception()
+    {
+        if (Time.time < _nextPerceptionTime) return;
+
+        _nextPerceptionTime = Time.time + Mathf.Max(0.02f, _perceptionInterval);
+        _perceivedWolf = FindClosestWolf();
+        _perceivedLiveBoid = FindClosestLiveBoid();
+        _perceivedDeadBoid = FindClosestDeadBoid();
+    }
+
+    private Transform FindClosestWolf()
+    {
+        if (_wolfLayer.value == 0) return null;
+
+        int count = Physics.OverlapSphereNonAlloc(transform.position, _visionRadius,
+            PerceptionHits, _wolfLayer);
+        Transform closest = null;
+        float closestDist = float.MaxValue;
+
+        for (int i = 0; i < count; i++)
+        {
+            Collider hit = PerceptionHits[i];
+            if (hit == null) continue;
+
+            Transform candidate = hit.attachedRigidbody != null ? hit.attachedRigidbody.transform : hit.transform;
+            if (!HasLineOfSightTo(candidate)) continue;
+
+            float dist = (candidate.position - transform.position).sqrMagnitude;
+            if (dist < closestDist)
+            {
+                closestDist = dist;
+                closest = candidate;
+            }
+        }
+
+        return closest;
+    }
+
+    private Transform FindClosestLiveBoid()
+    {
+        int count = Physics.OverlapSphereNonAlloc(transform.position, _visionRadius,
+            PerceptionHits, _boidLayer);
+        Transform closest = null;
+        float closestDist = float.MaxValue;
+
+        for (int i = 0; i < count; i++)
+        {
+            Collider hit = PerceptionHits[i];
+            if (hit == null) continue;
+            if (!hit.TryGetComponent<BoidAgent>(out var boid)) continue;
+            if (boid.CurrentHealth <= 0) continue;
+            if (!HasLineOfSightTo(boid.transform)) continue;
+
+            float dist = (boid.transform.position - transform.position).sqrMagnitude;
+            if (dist < closestDist)
+            {
+                closestDist = dist;
+                closest = boid.transform;
+            }
+        }
+
+        return closest;
+    }
+
+    private Transform FindClosestDeadBoid()
+    {
+        Transform closest = null;
         float closestDist = float.MaxValue;
         float maxDistSqr = _visionRadius * _visionRadius;
 
+        // Los boids muertos desactivan sus colliders en BoidDeadState, por lo que
+        // Physics.OverlapSphere no puede encontrarlos. Se consulta la lista compartida.
         for (int i = BoidAgent.boidsList.Count - 1; i >= 0; i--)
         {
             BoidAgent boid = BoidAgent.boidsList[i];
@@ -288,18 +370,18 @@ public class HunterAgent : Agent
             if (!boid.gameObject.activeInHierarchy) continue;
             if (boid.StateMachine == null || boid.StateMachine.CurrentState == boid.RespawnState) continue;
 
-            float dist = Vector3.SqrMagnitude(transform.position - boid.transform.position);
+            float dist = (boid.transform.position - transform.position).sqrMagnitude;
             if (dist > maxDistSqr) continue;
             if (!HasLineOfSightTo(boid.transform)) continue;
 
             if (dist < closestDist)
             {
                 closestDist = dist;
-                boidTransform = boid.transform;
+                closest = boid.transform;
             }
         }
 
-        return boidTransform != null;
+        return closest;
     }
 
     public bool IsBoidAlive(Transform boidTarget)

@@ -56,8 +56,9 @@ public class WolfAgent : Agent
 
     private Vector3 _currentVelocity;
     private float _howlTimer;
-    private bool _hasDetectedHunter;
     private Color _gizmoColor = Color.cyan;
+
+    private static readonly Collider[] PerceptionHits = new Collider[16];
 
     private void Awake()
     {
@@ -159,11 +160,13 @@ public class WolfAgent : Agent
         detectedHunter = null;
         if (_hunterLayer.value == 0) return false;
 
-        Collider[] hits = Physics.OverlapSphere(transform.position, _viewRadius, _hunterLayer);
+        int count = Physics.OverlapSphereNonAlloc(transform.position, _viewRadius,
+            PerceptionHits, _hunterLayer);
         float closestDistSqr = float.MaxValue;
 
-        foreach (var hit in hits)
+        for (int i = 0; i < count; i++)
         {
+            Collider hit = PerceptionHits[i];
             if (hit == null) continue;
 
             Transform candidate = hit.attachedRigidbody != null ? hit.attachedRigidbody.transform : hit.transform;
@@ -297,22 +300,8 @@ public class WolfAgent : Agent
     {
         if (Graph._current == null) return null;
 
-        Node closest = null;
-        float bestDistSqr = float.MaxValue;
-
-        foreach (Node node in Graph._current.GetAllGridNodes)
-        {
-            if (node == null || node.Blocked || node.Zone == ZoneType.SafeZone) continue;
-
-            float distSqr = (node.transform.position - worldPos).sqrMagnitude;
-            if (distSqr < bestDistSqr)
-            {
-                bestDistSqr = distSqr;
-                closest = node;
-            }
-        }
-
-        return closest;
+        return Graph._current.GetClosestNode(worldPos, excludeBlocked: true,
+            excludedZone: ZoneType.SafeZone);
     }
 
     public Node GetRandomSafeNavigableNodeNear(Vector3 center, float radius)
@@ -344,11 +333,8 @@ public class WolfAgent : Agent
 
     private void UpdateDetectionFeedback()
     {
-        _hasDetectedHunter = TryDetectHunter(out _);
-
         if (StateMachine.CurrentState == ChaseState) _gizmoColor = Color.red;
         else if (StateMachine.CurrentState == InvestigateState) _gizmoColor = Color.yellow;
-        else if (_hasDetectedHunter) _gizmoColor = new Color(1f, 0.45f, 0f);
         else _gizmoColor = Color.cyan;
     }
 

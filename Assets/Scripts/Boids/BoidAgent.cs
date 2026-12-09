@@ -27,6 +27,8 @@ public class BoidAgent : AgentPhysics
     [SerializeField] private float _respawnTime = 3f;
 
     public static List<BoidAgent> boidsList = new List<BoidAgent>();
+
+    private static readonly Collider[] PerceptionHits = new Collider[32];
     
     public StateMachine StateMachine { get; private set; }
     public BoidFlockingState FlockingState { get; private set; }
@@ -97,10 +99,56 @@ public class BoidAgent : AgentPhysics
     // --- FLOCKING STATE ---
     public Vector3 CalculateFlocking()
     {
-        Vector3 separation = CalculateSeparation(boidsList, _separationRadius) * separationWeight;
-        Vector3 alignment = CalculateAlignment(boidsList, _alignmentCohesionRadius) * alignmentWeight;
-        Vector3 cohesion = CalculateCohesion(boidsList, _alignmentCohesionRadius) * cohesionWeight;
-        return separation + alignment + cohesion;
+        Vector3 separationSum = default;
+        Vector3 alignmentSum = default;
+        Vector3 cohesionSum = default;
+        int separationCount = 0;
+        int alignmentCount = 0;
+
+        float separationSqr = _separationRadius * _separationRadius;
+        float cohesionSqr = _alignmentCohesionRadius * _alignmentCohesionRadius;
+
+        for (int i = 0; i < boidsList.Count; i++)
+        {
+            BoidAgent agent = boidsList[i];
+            if (agent == null || agent == this || agent.IsDead) continue;
+
+            Vector3 offset = agent.transform.position - transform.position;
+            float sqrDistance = offset.sqrMagnitude;
+
+            if (sqrDistance <= cohesionSqr)
+            {
+                alignmentSum += agent.Velocity;
+                cohesionSum += agent.transform.position;
+                alignmentCount++;
+            }
+
+            if (sqrDistance <= separationSqr)
+            {
+                separationSum += offset;
+                separationCount++;
+            }
+        }
+
+        Vector3 steering = Vector3.zero;
+
+        if (separationCount > 0)
+        {
+            Vector3 desired = separationSum / separationCount;
+            steering += CalculateSteering(-desired.normalized * _maxSpeed) * separationWeight;
+        }
+
+        if (alignmentCount > 0)
+        {
+            Vector3 desired = alignmentSum / alignmentCount;
+            steering += CalculateSteering(desired.normalized * _maxSpeed) * alignmentWeight;
+
+            Vector3 center = cohesionSum / alignmentCount;
+            Vector3 targetDir = (center - transform.position).normalized * _maxSpeed;
+            steering += CalculateSteering(targetDir) * cohesionWeight;
+        }
+
+        return steering;
     }
 
     public Vector3 CalculateSeparationForce()
@@ -205,27 +253,53 @@ public class BoidAgent : AgentPhysics
     public bool DetectHunter(out Transform hunterTransform)
     {
         hunterTransform = null;
-        Collider[] hits = Physics.OverlapSphere(transform.position, _visionRadius, _hunterLayer);  
-        if (hits.Length > 0)
+        if (_hunterLayer.value == 0) return false;
+
+        int count = Physics.OverlapSphereNonAlloc(transform.position, _visionRadius,
+            PerceptionHits, _hunterLayer);
+        float closestDistSqr = float.MaxValue;
+
+        for (int i = 0; i < count; i++)
         {
-            hunterTransform = hits[0].transform;
-            return true;
+            Collider hit = PerceptionHits[i];
+            if (hit == null) continue;
+
+            Transform candidate = hit.attachedRigidbody != null ? hit.attachedRigidbody.transform : hit.transform;
+            float distSqr = (candidate.position - transform.position).sqrMagnitude;
+            if (distSqr < closestDistSqr)
+            {
+                closestDistSqr = distSqr;
+                hunterTransform = candidate;
+            }
         }
 
-        return false;
+        return hunterTransform != null;
     }
 
     public bool DetectObjectOfInterest(out Transform objectTransform)
     {
         objectTransform = null;
-        Collider[] hits = Physics.OverlapSphere(transform.position, _visionRadius, _objectLayer);
-        if (hits.Length > 0)
+        if (_objectLayer.value == 0) return false;
+
+        int count = Physics.OverlapSphereNonAlloc(transform.position, _visionRadius,
+            PerceptionHits, _objectLayer);
+        float closestDistSqr = float.MaxValue;
+
+        for (int i = 0; i < count; i++)
         {
-            objectTransform = hits[0].transform;
-            return true;
+            Collider hit = PerceptionHits[i];
+            if (hit == null) continue;
+
+            Transform candidate = hit.attachedRigidbody != null ? hit.attachedRigidbody.transform : hit.transform;
+            float distSqr = (candidate.position - transform.position).sqrMagnitude;
+            if (distSqr < closestDistSqr)
+            {
+                closestDistSqr = distSqr;
+                objectTransform = candidate;
+            }
         }
 
-        return false;
+        return objectTransform != null;
     }
 
     // --- DEAD STATE ---

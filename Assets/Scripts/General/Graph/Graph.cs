@@ -28,6 +28,24 @@ public class Graph : MonoBehaviour
     private Node[,] _grid;
     private readonly List<Node> _subscribedNodes = new();
     private readonly Dictionary<Node, Action<Node, bool>> _blockedHandlers = new();
+    private readonly Dictionary<ZoneType, List<Node>> _zoneCache = new();
+    private bool _zoneCacheDirty = true;
+
+    private static readonly Vector2Int[] CardinalDirections =
+    {
+        Vector2Int.up,
+        Vector2Int.down,
+        Vector2Int.left,
+        Vector2Int.right
+    };
+
+    private static readonly Vector2Int[] DiagonalDirections =
+    {
+        new(1, 1),
+        new(1, -1),
+        new(-1, 1),
+        new(-1, -1)
+    };
 
     public int Width => _gridWidth;
     public int Height => _gridHeight;
@@ -44,12 +62,14 @@ public class Graph : MonoBehaviour
     {
         if (_current == this) _current = null;
         UnsubscribeAllNodes();
+        _zoneCache.Clear();
     }
 
     public void GenerateGrid()
     {
         UnsubscribeAllNodes();
         ClearExistingChildren();
+        _zoneCacheDirty = true;
 
         if (_nodePrefab == null || _gridWidth <= 0 || _gridHeight <= 0) return;
 
@@ -91,6 +111,8 @@ public class Graph : MonoBehaviour
                 }
             }
         }
+
+        _zoneCacheDirty = true;
     }
 
     public Node GetNode(int x, int y)
@@ -100,31 +122,62 @@ public class Graph : MonoBehaviour
         return _grid[x, y];
     }
 
-    public Node GetClosestNode(Vector3 worldPosition, bool excludeBlocked = true)
+    public Node GetClosestNode(Vector3 worldPosition, bool excludeBlocked = true) =>
+        GetClosestNode(worldPosition, excludeBlocked, null);
+
+    public Node GetClosestNode(Vector3 worldPosition, bool excludeBlocked, ZoneType? excludedZone)
     {
         if (_grid == null) return null;
 
-        Node closest = null;
-        float bestDistanceSqr = float.MaxValue;
+        float offset = Mathf.Max(0.0001f, _nodeOffset);
+        Vector3 local = worldPosition - transform.position;
+        int centerX = Mathf.Clamp(Mathf.RoundToInt(local.x / offset), 0, _gridWidth - 1);
+        int centerY = Mathf.Clamp(Mathf.RoundToInt(local.z / offset), 0, _gridHeight - 1);
 
-        for (int x = 0; x < _gridWidth; x++)
+        Node center = _grid[centerX, centerY];
+        if (IsValidClosestNode(center, excludeBlocked, excludedZone)) return center;
+
+        int maxRadius = Mathf.Max(_gridWidth, _gridHeight);
+        for (int radius = 1; radius < maxRadius; radius++)
         {
-            for (int y = 0; y < _gridHeight; y++)
-            {
-                Node candidate = _grid[x, y];
-                if (candidate == null) continue;
-                if (excludeBlocked && candidate.Blocked) continue;
+            Node best = null;
+            float bestDistSqr = float.MaxValue;
 
-                float distSqr = (candidate.transform.position - worldPosition).sqrMagnitude;
-                if (distSqr < bestDistanceSqr)
+            int minX = Mathf.Max(0, centerX - radius);
+            int maxX = Mathf.Min(_gridWidth - 1, centerX + radius);
+            int minY = Mathf.Max(0, centerY - radius);
+            int maxY = Mathf.Min(_gridHeight - 1, centerY + radius);
+
+            for (int x = minX; x <= maxX; x++)
+            {
+                for (int y = minY; y <= maxY; y++)
                 {
-                    bestDistanceSqr = distSqr;
-                    closest = candidate;
+                    if (Mathf.Abs(x - centerX) != radius && Mathf.Abs(y - centerY) != radius) continue;
+
+                    Node candidate = _grid[x, y];
+                    if (!IsValidClosestNode(candidate, excludeBlocked, excludedZone)) continue;
+
+                    float distSqr = (candidate.transform.position - worldPosition).sqrMagnitude;
+                    if (distSqr < bestDistSqr)
+                    {
+                        bestDistSqr = distSqr;
+                        best = candidate;
+                    }
                 }
             }
+
+            if (best != null) return best;
         }
 
-        return closest;
+        return null;
+    }
+
+    private static bool IsValidClosestNode(Node node, bool excludeBlocked, ZoneType? excludedZone)
+    {
+        if (node == null) return false;
+        if (excludeBlocked && node.Blocked) return false;
+        if (excludedZone.HasValue && node.Zone == excludedZone.Value) return false;
+        return true;
     }
 
     public List<Node> GetNodesByZone(ZoneType zone, bool excludeBlocked = true)
@@ -132,19 +185,50 @@ public class Graph : MonoBehaviour
         List<Node> matchingNodes = new();
         if (_grid == null || zone == ZoneType.None) return matchingNodes;
 
+        EnsureZoneCache();
+
+        if (!_zoneCache.TryGetValue(zone, out List<Node> cached)) return matchingNodes;
+
+        for (int i = 0; i < cached.Count; i++)
+        {
+            Node node = cached[i];
+            if (node == null) continue;
+            if (excludeBlocked && node.Blocked) continue;
+
+            matchingNodes.Add(node);
+        }
+
+        return matchingNodes;
+    }
+
+    private void EnsureZoneCache()
+    {
+        if (!_zoneCacheDirty) return;
+        _zoneCacheDirty = false;
+
+        foreach (List<Node> list in _zoneCache.Values) list.Clear();
+
+        if (_grid == null) return;
+
         for (int x = 0; x < _gridWidth; x++)
         {
             for (int y = 0; y < _gridHeight; y++)
             {
                 Node node = _grid[x, y];
+                if (node == null || node.Blocked) continue;
 
-                if (node == null) continue;
-                if (excludeBlocked && node.Blocked) continue;
-                if (node.Zone == zone) matchingNodes.Add(node);
+                ZoneType zone = node.Zone;
+                if (zone == ZoneType.None) continue;
+
+                if (!_zoneCache.TryGetValue(zone, out List<Node> list))
+                {
+                    list = new List<Node>();
+                    _zoneCache[zone] = list;
+                }
+
+                list.Add(node);
             }
         }
-
-        return matchingNodes;
     }
 
     public List<Node> GetNodesInLayer(LayerMask zoneLayerMask, bool excludeBlocked = true)
@@ -174,50 +258,38 @@ public class Graph : MonoBehaviour
     public List<Node> GetNeighbours(Node node, bool includeBlocked = false)
     {
         List<Node> neighbours = new();
-        if (_grid == null || node == null) return neighbours;
+        FillNeighbours(node, neighbours, includeBlocked);
+        return neighbours;
+    }
+
+    public void FillNeighbours(Node node, List<Node> neighbours, bool includeBlocked = false)
+    {
+        neighbours.Clear();
+        if (_grid == null || node == null) return;
 
         int baseX = node.GridPosition.x;
         int baseY = node.GridPosition.y;
 
-        Vector2Int[] cardinalDirections =
-        {
-            Vector2Int.up,
-            Vector2Int.down,
-            Vector2Int.left,
-            Vector2Int.right
-        };
-
-        foreach (Vector2Int dir in cardinalDirections)
+        foreach (Vector2Int dir in CardinalDirections)
         {
             Node candidate = GetNode(baseX + dir.x, baseY + dir.y);
             if (candidate != null && (includeBlocked || !candidate.Blocked)) neighbours.Add(candidate);
         }
 
-        if (_allowDiagonalMovement)
+        if (!_allowDiagonalMovement) return;
+
+        foreach (Vector2Int dir in DiagonalDirections)
         {
-            Vector2Int[] diagonalDirections =
-            {
-                new(1, 1),
-                new(1, -1),
-                new(-1, 1),
-                new(-1, -1)
-            };
+            Node candidate = GetNode(baseX + dir.x, baseY + dir.y);
+            if (candidate == null || (!includeBlocked && candidate.Blocked)) continue;
 
-            foreach (Vector2Int dir in diagonalDirections)
-            {
-                Node candidate = GetNode(baseX + dir.x, baseY + dir.y);
-                if (candidate == null || (!includeBlocked && candidate.Blocked)) continue;
+            Node horiz = GetNode(baseX + dir.x, baseY);
+            Node vert = GetNode(baseX, baseY + dir.y);
+            bool horizBlocked = horiz == null || horiz.Blocked;
+            bool vertBlocked = vert == null || vert.Blocked;
 
-                Node horiz = GetNode(baseX + dir.x, baseY);
-                Node vert = GetNode(baseX, baseY + dir.y);
-                bool horizBlocked = horiz == null || horiz.Blocked;
-                bool vertBlocked = vert == null || vert.Blocked;
-
-                if (includeBlocked || (!horizBlocked && !vertBlocked)) neighbours.Add(candidate);
-            }
+            if (includeBlocked || (!horizBlocked && !vertBlocked)) neighbours.Add(candidate);
         }
-
-        return neighbours;
     }
 
     public void ResetAllNodes()
@@ -235,6 +307,7 @@ public class Graph : MonoBehaviour
 
     private void HandleNodeBlockedChanged(Node node, bool isBlocked)
     {
+        _zoneCacheDirty = true;
         OnNodeBlockedStateChanged?.Invoke(node, isBlocked);
     }
 

@@ -20,6 +20,8 @@ public class HunterStateLogic
     private bool _hasReachedSafeZone;
     private bool _hasReachedHuntingGround;
     private bool _hasStartedHuntingMovement;
+    private float _nextHuntingGroundCheck;
+    private bool _cachedInsideHuntingGround;
 
     public bool HasCompletedGather { get; private set; }
     public bool HasFinishedSafeZoneWait { get; private set; }
@@ -400,6 +402,15 @@ public class HunterStateLogic
     }
 
     private bool IsInsideHuntingGround()
+    {
+        if (Time.time < _nextHuntingGroundCheck) return _cachedInsideHuntingGround;
+
+        _nextHuntingGroundCheck = Time.time + 0.1f;
+        _cachedInsideHuntingGround = ComputeInsideHuntingGround();
+        return _cachedInsideHuntingGround;
+    }
+
+    private bool ComputeInsideHuntingGround()
     {
         if (Graph._current != null)
         {
