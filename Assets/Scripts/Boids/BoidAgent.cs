@@ -114,7 +114,7 @@ public class BoidAgent : AgentPhysics
         int count = 0;
         foreach (var agent in agents)
         {
-            if (agent == this || agent.IsDead) continue;
+            if (agent == null || agent == this || agent.IsDead) continue;
 
             if (InRange(agent.transform.position, radius))
             {
@@ -134,7 +134,7 @@ public class BoidAgent : AgentPhysics
         int count = 0;
         foreach (var agent in agents)
         {
-            if (agent == this || agent.IsDead) continue;
+            if (agent == null || agent == this || agent.IsDead) continue;
 
             if (InRange(agent.transform.position, radius))
             {
@@ -154,7 +154,7 @@ public class BoidAgent : AgentPhysics
         int count = 0;
         foreach (var agent in agents)
         {
-            if (agent == this || agent.IsDead) continue;
+            if (agent == null || agent == this || agent.IsDead) continue;
 
             if (InRange(agent.transform.position, radius))
             {
@@ -189,7 +189,7 @@ public class BoidAgent : AgentPhysics
         Vector3 direction = hunterTarget.position - transform.position;
         float distance = direction.magnitude;
         Vector3 hunterVelocity = hunterTarget.TryGetComponent<IVelocityProvider>(out var provider) ? provider.Velocity : Vector3.zero;
-        float prediction = distance / (_maxSpeed + hunterVelocity.magnitude);
+        float prediction = distance / Mathf.Max(0.001f, _maxSpeed + hunterVelocity.magnitude);
         Vector3 futurePosition = hunterTarget.position + hunterVelocity * prediction;
         Vector3 desired = (futurePosition - transform.position).normalized * _maxSpeed;
         return CalculateSteering(-desired);

@@ -272,19 +272,32 @@ public class HunterAgent : Agent
     public bool DetectDeadBoid(out Transform boidTransform)
     {
         boidTransform = null;
-        Collider[] hits = Physics.OverlapSphere(transform.position, _visionRadius, _boidLayer);
         float closestDist = float.MaxValue;
+        float maxDistSqr = _visionRadius * _visionRadius;
 
-        foreach (var hit in hits)
+        // Los boids muertos desactivan sus colliders en BoidDeadState, por lo que
+        // Physics.OverlapSphere no puede encontrarlos. Se consulta la lista compartida.
+        for (int i = BoidAgent.boidsList.Count - 1; i >= 0; i--)
         {
-            if (hit.TryGetComponent<BoidAgent>(out var boid) && boid.CurrentHealth <= 0 && HasLineOfSightTo(boid.transform))
+            BoidAgent boid = BoidAgent.boidsList[i];
+            if (boid == null)
             {
-                float dist = Vector3.SqrMagnitude(transform.position - boid.transform.position);
-                if (dist < closestDist)
-                {
-                    closestDist = dist;
-                    boidTransform = boid.transform;
-                }
+                BoidAgent.boidsList.RemoveAt(i);
+                continue;
+            }
+
+            if (boid.CurrentHealth > 0) continue;
+            if (!boid.gameObject.activeInHierarchy) continue;
+            if (boid.StateMachine == null || boid.StateMachine.CurrentState == boid.RespawnState) continue;
+
+            float dist = Vector3.SqrMagnitude(transform.position - boid.transform.position);
+            if (dist > maxDistSqr) continue;
+            if (!HasLineOfSightTo(boid.transform)) continue;
+
+            if (dist < closestDist)
+            {
+                closestDist = dist;
+                boidTransform = boid.transform;
             }
         }
 

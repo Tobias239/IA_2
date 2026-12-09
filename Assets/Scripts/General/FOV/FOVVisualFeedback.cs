@@ -1,6 +1,6 @@
 using UnityEngine;
 
-[RequireComponent(typeof(FOVSensor))]
+[RequireComponent(typeof(FOVTrigger))]
 public class FOVVisualFeedback : MonoBehaviour
 {
     [SerializeField] private Renderer _bodyRenderer;

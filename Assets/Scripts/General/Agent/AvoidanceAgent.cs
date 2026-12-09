@@ -26,7 +26,7 @@ public class AvoidanceAgent : AgentPhysics
         _velocity += SteeringVector() + AvoidObstacles();
         _velocity = Vector3.ClampMagnitude(_velocity, _maxSpeed);
         transform.position += _velocity * Time.deltaTime;
-        transform.position = Bounds.Instance.OutOfBounds(transform.position);
+        if (Bounds.Instance != null) transform.position = Bounds.Instance.OutOfBounds(transform.position);
 
         if (_velocity != Vector3.zero) transform.forward = _velocity;
     }
@@ -76,7 +76,7 @@ public class AvoidanceAgent : AgentPhysics
         AgentPhysics targetAgent = target.GetComponent<AgentPhysics>();
         Vector3 targetVelocity = targetAgent != null ? targetAgent.Velocity : Vector3.zero;
         Vector3 direction = target.position - transform.position;
-        float prediction = direction.magnitude / (_maxSpeed + targetVelocity.magnitude);
+        float prediction = direction.magnitude / Mathf.Max(0.001f, _maxSpeed + targetVelocity.magnitude);
         Vector3 futurePosition = target.position + targetVelocity * prediction;
         return Seek(futurePosition);
     }

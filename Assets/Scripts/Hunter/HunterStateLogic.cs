@@ -97,7 +97,6 @@ public class HunterStateLogic
             {
                 _hunter.PerformMeleeAttack(_hunter.TargetBoid);
                 _hunter.ResetAttackCooldown();
-                if (_hunter.IsBoidAlive(_hunter.TargetBoid)) _hunter.ClearTargetBoid();
 
                 return;
             }
@@ -106,7 +105,6 @@ public class HunterStateLogic
             {
                 _hunter.PerformRangedAttack(_hunter.TargetBoid);
                 _hunter.ResetAttackCooldown();
-                if (_hunter.IsBoidAlive(_hunter.TargetBoid)) _hunter.ClearTargetBoid();
 
                 return;
             }

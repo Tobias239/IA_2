@@ -103,7 +103,7 @@ public class HunterSteering
         Vector3 direction = target.position - _transform.position;
         float distance = direction.magnitude;
         Vector3 targetVelocity = target.TryGetComponent<IVelocityProvider>(out var provider) ? provider.Velocity : Vector3.zero;
-        float prediction = distance / (_maxSpeed + targetVelocity.magnitude);
+        float prediction = distance / Mathf.Max(0.001f, _maxSpeed + targetVelocity.magnitude);
         Vector3 futurePosition = target.position + targetVelocity * prediction;
         Vector3 desired = (futurePosition - _transform.position).normalized * _maxSpeed;
         return CalculateSteering(desired);
