@@ -55,8 +55,7 @@ public class HunterSteering
         if (Physics.SphereCast(origin, _avoidanceRadius, forward, out RaycastHit frontHit, _avoidanceLookAhead, _obstacleMask))
         {
             Vector3 slideDir = Vector3.ProjectOnPlane(forward, frontHit.normal).normalized;
-            if (slideDir.sqrMagnitude < 0.01f)
-            slideDir = Vector3.Cross(Vector3.up, frontHit.normal).normalized;
+            if (slideDir.sqrMagnitude < 0.01f) slideDir = Vector3.Cross(Vector3.up, frontHit.normal).normalized;
 
             float closeness = 1f - Mathf.Clamp01(frontHit.distance / _avoidanceLookAhead);
             Vector3 desiredAvoid = (frontHit.normal * 0.7f + slideDir * 0.3f).normalized * (_maxSpeed * _avoidanceWeight * closeness);

@@ -135,7 +135,6 @@ public class BoidAgent : AgentPhysics
         foreach (var agent in agents)
         {
             if (agent == null || agent == this || agent.IsDead) continue;
-
             if (InRange(agent.transform.position, radius))
             {
                 desired += agent.Velocity;
@@ -155,7 +154,6 @@ public class BoidAgent : AgentPhysics
         foreach (var agent in agents)
         {
             if (agent == null || agent == this || agent.IsDead) continue;
-
             if (InRange(agent.transform.position, radius))
             {
                 desired += agent.transform.position;
