@@ -275,8 +275,6 @@ public class HunterAgent : Agent
         float closestDist = float.MaxValue;
         float maxDistSqr = _visionRadius * _visionRadius;
 
-        // Los boids muertos desactivan sus colliders en BoidDeadState, por lo que
-        // Physics.OverlapSphere no puede encontrarlos. Se consulta la lista compartida.
         for (int i = BoidAgent.boidsList.Count - 1; i >= 0; i--)
         {
             BoidAgent boid = BoidAgent.boidsList[i];
