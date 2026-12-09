@@ -25,8 +25,11 @@ public class Node : MonoBehaviour
     public int FCost => GCost + HCost;
 
     public event Action<Node, bool> OnBlockedChanged;
-    public event Action<Node> OnNodeClicked;
-    public event Action<Node> OnNodeRightClicked;
+
+    private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    private static readonly int ColorId = Shader.PropertyToID("_Color");
+
+    private MaterialPropertyBlock _propertyBlock;
 
     [Header("Obstacle detection")]
     [SerializeField] private float _obstacleCheckRadius = 0.4f;
@@ -120,13 +123,19 @@ public class Node : MonoBehaviour
         HCost = 0;
     }
 
-    public void ChangeColor(Color color)
-    {
-        if (_renderer == null) return;
-        _renderer.material.color = color;
-    }
+    public void ChangeColor(Color color) => ApplyColor(color);
 
     public void ResetVisual() => UpdateVisual();
+
+    private void ApplyColor(Color color)
+    {
+        if (_renderer == null) return;
+
+        _propertyBlock ??= new MaterialPropertyBlock();
+        _propertyBlock.SetColor(BaseColorId, color);
+        _propertyBlock.SetColor(ColorId, color);
+        _renderer.SetPropertyBlock(_propertyBlock);
+    }
 
     private void UpdateVisual()
     {
@@ -134,31 +143,18 @@ public class Node : MonoBehaviour
 
         if (Blocked)
         {
-            _renderer.material.color = _blockedColor;
+            ApplyColor(_blockedColor);
             return;
         }
 
-        _renderer.material.color = Zone switch
+        ApplyColor(Zone switch
         {
             ZoneType.Start => _startColor,
             ZoneType.End => _endColor,
             ZoneType.SafeZone => _safeZoneColor,
             ZoneType.Floor => _floorColor,
             _ => _normalColor
-        };
-    }
-
-    private void OnMouseDown()
-    {
-        if (Blocked) return;
-        OnNodeClicked?.Invoke(this);
-    }
-
-    private void OnMouseOver()
-    {
-        if (Blocked) return;
-        if (Input.GetMouseButtonDown(1))
-            OnNodeRightClicked?.Invoke(this);
+        });
     }
 
     private void OnDrawGizmosSelected()

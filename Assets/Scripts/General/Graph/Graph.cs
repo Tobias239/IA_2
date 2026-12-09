@@ -121,6 +121,20 @@ public class Graph : MonoBehaviour
         return _grid[x, y];
     }
 
+    public bool IsWorldPositionInsideGrid(Vector3 worldPosition, float margin = 0.5f)
+    {
+        if (_grid == null) return false;
+
+        float offset = Mathf.Max(0.0001f, _nodeOffset);
+        Vector3 local = worldPosition - transform.position;
+        float maxX = (_gridWidth - 1) * offset;
+        float maxZ = (_gridHeight - 1) * offset;
+        float halfNode = offset * margin;
+
+        return local.x >= -halfNode && local.x <= maxX + halfNode &&
+               local.z >= -halfNode && local.z <= maxZ + halfNode;
+    }
+
     public Node GetClosestNode(Vector3 worldPosition, bool excludeBlocked = true) =>
     GetClosestNode(worldPosition, excludeBlocked, null);
 

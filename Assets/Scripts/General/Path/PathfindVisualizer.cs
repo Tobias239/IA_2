@@ -8,55 +8,45 @@ public class PathfindVisualizer : MonoBehaviour
 
     [SerializeField] private Graph _graph;
     [SerializeField] private Agent _agent;
+    [SerializeField] private Camera _camera;
     [SerializeField] private PathfindingMethod _currentPathfindingMethod;
     [SerializeField] private Pathfinding.HeuristicMethod _currentHeuristicMethod;
     [SerializeField] private float _stepDelay = 0.1f;
     [SerializeField] private float _pathStepDelay = 0.01f;
+    [SerializeField, Min(1)] private int _paintBatchSize = 10;
 
     private Node _startNode;
     private Node _endNode;
     private Coroutine _paintRoutine;
-
-    private IEnumerator Start()
-    {
-        yield return null;
-        SubscribeNodes();
-    }
-
-    private void OnDisable()
-    {
-        UnsubscribeNodes();
-    }
-
-    private void SubscribeNodes()
-    {
-        if (_graph == null) return;
-        foreach (Node node in _graph.GetAllGridNodes)
-        {
-            if (node != null)
-            {
-                node.OnNodeClicked += NodeClicked;
-                node.OnNodeRightClicked += NodeRightClicked;
-            }
-        }
-    }
-
-    private void UnsubscribeNodes()
-    {
-        if (_graph == null) return;
-        foreach (Node node in _graph.GetAllGridNodes)
-        {
-            if (node != null)
-            {
-                node.OnNodeClicked -= NodeClicked;
-                node.OnNodeRightClicked -= NodeRightClicked;
-            }
-        }
-    }
+    private WaitForSeconds _stepWait;
+    private WaitForSeconds _pathWait;
 
     private void Update()
     {
+        if (Input.GetMouseButtonDown(0)) HandleClick(leftClick: true);
+        if (Input.GetMouseButtonDown(1)) HandleClick(leftClick: false);
         if (Input.GetKeyDown(KeyCode.Space)) ExecutePathfindVisualizer();
+    }
+
+    private void HandleClick(bool leftClick)
+    {
+        if (_graph == null) return;
+
+        Camera cam = _camera != null ? _camera : Camera.main;
+        if (cam == null) return;
+
+        Ray ray = cam.ScreenPointToRay(Input.mousePosition);
+        Plane gridPlane = new(Vector3.up, _graph.transform.position);
+        if (!gridPlane.Raycast(ray, out float distance)) return;
+
+        Vector3 worldPoint = ray.GetPoint(distance);
+        if (!_graph.IsWorldPositionInsideGrid(worldPoint)) return;
+
+        Node node = _graph.GetClosestNode(worldPoint, excludeBlocked: true);
+        if (node == null) return;
+
+        if (leftClick) NodeClicked(node);
+        else NodeRightClicked(node);
     }
 
     public void NodeClicked(Node node)
@@ -111,7 +101,9 @@ public class PathfindVisualizer : MonoBehaviour
         }
 
         if (_paintRoutine != null) StopCoroutine(_paintRoutine);
-        
+
+        _stepWait = new WaitForSeconds(Mathf.Max(0f, _stepDelay));
+        _pathWait = new WaitForSeconds(Mathf.Max(0f, _pathStepDelay));
         _paintRoutine = StartCoroutine(PaintSearch(visited, path));
     }
 
@@ -136,23 +128,38 @@ public class PathfindVisualizer : MonoBehaviour
     {
         PaintStartAndEnd();
 
-        foreach (Node node in visited)
+        int batchSize = Mathf.Max(1, _paintBatchSize);
+        for (int i = 0; i < visited.Count; i += batchSize)
         {
-            if (node == _startNode || node == _endNode) continue;
+            int end = Mathf.Min(i + batchSize, visited.Count);
 
-            node.ChangeColor(Color.blue);
-            yield return new WaitForSeconds(_stepDelay);
-            node.ChangeColor(Color.gray);
+            for (int j = i; j < end; j++)
+            {
+                Node node = visited[j];
+                if (node == null || node == _startNode || node == _endNode) continue;
+                node.ChangeColor(Color.blue);
+            }
+
+            yield return _stepWait;
+
+            for (int j = i; j < end; j++)
+            {
+                Node node = visited[j];
+                if (node == null || node == _startNode || node == _endNode) continue;
+                node.ChangeColor(Color.gray);
+            }
         }
 
         for (int i = 0; i < path.Count; i++)
         {
+            if (path[i] == null) continue;
             path[i].ChangeColor(Color.Lerp(Color.green, Color.red, (float)i / path.Count));
-            yield return new WaitForSeconds(_pathStepDelay);
+            yield return _pathWait;
         }
 
         PaintStartAndEnd();
         ExecuteAgent(path);
+        _paintRoutine = null;
     }
 
     private void PaintStartAndEnd()
@@ -165,5 +172,7 @@ public class PathfindVisualizer : MonoBehaviour
     {
         if (_graph == null) _graph = FindAnyObjectByType<Graph>();
         if (_agent == null) _agent = FindAnyObjectByType<Agent>();
+        if (_camera == null) _camera = Camera.main;
+        _paintBatchSize = Mathf.Max(1, _paintBatchSize);
     }
 }
